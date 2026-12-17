@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **MCP local input files refuse UNC, device, and NT-namespace network paths before filesystem access** (Refs #2118). Image and video references, assembly clips/audio, transcription and caption inputs, and audio plans now use the shared network-path check.
+- **An MCP network input or `out_file` is accepted only when it is textually inside the
+  configured output directory, as configured or as resolved.** A mapped-drive output directory
+  (`Z:\gflow`) resolves to its UNC share, which is the form gflow returns its outputs in, so
+  those paths can be passed back. Every other network path is refused before any filesystem
+  access to it. `gflow_svg_to_pptx` still refuses every network SVG path.
+- **MCP `out_file` and `out_dir` refuse UNC, device, and NT-namespace network paths before calling
+  `resolve()` ([#2118](https://github.com/ffroliva/gflow-cli/issues/2118)).** `_confine_to_output_dir`
+  now shares the `is_network_path` check in `gflow_cli.mcp.out_file` with `gflow_svg_to_pptx`, so
+  Windows never contacts a network share before the escape check rejects it.
+
+- **Project rename and title readback open Flow's collapsed left rail
+  ([#2145](https://github.com/ffroliva/gflow-cli/issues/2145)).** On Flow's agent-centric
+  layout, a profile that keeps the left rail collapsed (`flow-sidenav-collapsed`) has no
+  `flow-editable-text` in the project header, so `gflow project rename`, and the rename that
+  follows a browser `project create`, failed with `UiSelectorDriftError` (exit 23) after the
+  project had been created. When the title input is absent, gflow now clicks the rail's
+  expand toggle (the `left_panel_open` ligature) before waiting for it; Flow then stores the
+  rail as open in that profile. Reported by @jixing475; a hermetic browser test pins the
+  reported page shape. Not reproduced live here, since no account available to the maintainer
+  is served this layout.
+
 - **`gflow video r2v` with several local `--ref` files no longer stops at the second upload on
   Flow's agent-centric composer ([#2109](https://github.com/ffroliva/gflow-cli/issues/2109)).**
   Flow detaches the prompt box's add button after each attachment and mounts it again a moment
@@ -65,6 +87,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A retried `gflow character create` keeps the local-file rows of the slots it resumes** ([#2111](https://github.com/ffroliva/gflow-cli/issues/2111)). A retry that skipped a slot the earlier attempt had already downloaded passed no path for it, so completion registered no local-file row and marked the operation succeeded. A resumed run now restores the path each recorded slot saved.
 
 ### Added
+- **Free library sounds: `source = "openverse"` in `gflow audio generate` / `gflow_generate_audio`** ([#1797](https://github.com/ffroliva/gflow-cli/issues/1797)).
+  The prompt is a search of Openverse's audio library (Freesound and Jamendo recordings), which
+  needs no account, key or credits. Only CC0 and CC BY clips are chosen. gflow takes the shortest
+  clip that covers `seconds` and trims it to that length; when every match is shorter, the longest
+  is delivered as it is and `delivered_seconds` records its real length. `manifest.json` records
+  each clip's licence, its ready-made credit line and the recording's page. A free source costs 0
+  and does not make a plan "mixed" for `--max-credits`. `influence` is refused, as a search cannot follow it.
+
 - **Google Flow Music (`source = "flow-music"`) in `gflow audio generate` / `gflow_generate_audio` and `gflow auth login --music`** ([#1539](https://github.com/ffroliva/gflow-cli/issues/1539)).
   `gflow auth login --music` signs an existing gflow profile in to `www.flowmusic.app` once
   through the profile's browser and stores the Supabase bearer/refresh session in an owner-only
