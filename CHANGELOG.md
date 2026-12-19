@@ -26,6 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it. The `credits` exit hint, the `doctor --composer` hint and the known-issue workaround now name
   `gflow auth open` as the alternative that has not been measured for this screen.
 - **A run stops waiting once Flow's agent composer shows this run's error row** (Refs #2168). On the agent-centric layout Flow can answer a submit with "Something went wrong, please try again" and send no reply for the run; gflow then waited out the reply budget (180 s for an image) before exit 9. For single-image submits and single-result video, the reply wait now checks the composer card once a second and ends on a visible error row, with exit 9, `charged: maybe` and `next_action: reconcile`. A row already showing before the click is the earlier run's and counts only after the card has been seen without one, so a row Flow renders again is not taken for new. A reply that arrived first is kept, an image whose reply body was lost still goes to recovery, and multi-image and multi-output video waits are unchanged.
+- **Gemini API image provider reliability and metadata follow-ups (Refs [#2074](https://github.com/ffroliva/gflow-cli/issues/2074)).** Local media writes in `storage.py` now stage to a temporary file and publish via atomic `os.replace`, so an interrupted write on that path preserves the existing file and leaves no truncated output (on Windows, when the replace is refused because the target is held open, the file is copied over in place instead, which is not atomic); an output path that is a symlink is now replaced by a regular file and its target is not updated; on Linux a read-only existing file is now overwritten (its mode, owner, group and POSIX access ACL are kept; where they cannot be taken over, or the folder refuses a new file, the file is written in place, which is not atomic); on macOS an existing file is written in place, keeping its owner, mode and ACL, so a read-only one is still refused and only new files are published atomically; Windows ACL entries of a replaced file are not carried over, and Windows still reports a write error for a read-only file; MCP `files` and `fallback_files` report `cloud_uri` for cloud-stored outputs; paid Gemini images are catalogued with their `interaction_id` even if writing to disk fails or is interrupted; editing a stored Gemini image whose local copy exceeds 14 MiB proceeds via `previous_interaction_id` instead of refusing on local size; and `gflow models show` labels `retires on (Flow)` explicitly.
+- **`video extend --ref` with a local image no longer exits 32 although the upload succeeded**
+  ([#1581](https://github.com/ffroliva/gflow-cli/issues/1581)). The clip editor's first project
+  listing can omit an image uploaded seconds earlier, so the `@` picker offered no such file. The
+  editor is now reloaded until every uploaded reference is listed; if the wait runs out, the run
+  stops with a timeout error that names the uploads kept in the project, and nothing is submitted.
+- **A character image slot with no local file is recorded in its project**
+  ([#2111](https://github.com/ffroliva/gflow-cli/issues/2111)), so `gflow media trash` no longer
+  needs `--project` for it and per-project image counts include it.
+- **`image i2i` sends an uncaptioned image of the same project over direct HTTP** with
+  `nano2-lite`, `nano-pro` and `nano3` (9:16, count 1), instead of refusing it in the
+  composer. Measured with `nano2-lite` and `nano3`; `nano-pro` is unmeasured.
 
 ## [0.120.0] — 2026-12-18
 
