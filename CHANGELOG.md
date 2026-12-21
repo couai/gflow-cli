@@ -16,7 +16,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   YouTube video. A cookbook recipe can now name a YouTube video in place of a video file. The voice step also
   says how to run Seed-VC without an NVIDIA card, where it otherwise stops with a data type error.
 
+- **Python 3.14 is supported.** The package declares it and CI runs the offline suite on it, without the
+  browser-backed tests (`test (3.14)`; it is not in the `develop` ruleset, so it does not block a merge,
+  but a failure turns the CI run red).
+
+### Changed
+
+- **The package declares `requires-python = ">=3.11,<3.15"`.** `uv` no longer picks Python 3.15, where
+  `uv tool install gflow-cli` failed to build `lz4`, a dependency of `browser-cookie3` that publishes no
+  wheel for it (measured on an unlocked install: it is the only dependency without a 3.15 wheel). `pip` and
+  `pipx` use the interpreter they run on, so on 3.15 they skip every release that carries the bound and
+  install the newest one without it; pass a supported Python (`pipx install --python python3.14 gflow-cli`).
+  A Python version is supported once every dependency installs from wheels on it, so the bound moves up
+  then. Python 3.15.2 already runs the offline suite with `lz4` built from source.
+
+### Deprecated
+
+- **Python 3.11.** It keeps working and stays tested. Support ends with the first release after its
+  upstream end of life in October 2027, when the minimum becomes Python 3.12. Moving to 3.12 or newer now
+  avoids the change.
+
 ### Fixed
+
+- **`gflow update` and the update notice name the Python a release needs.** When the newest release
+  declares a `Requires-Python` that excludes the running interpreter (Python 3.15 once a release carries
+  `<3.15`, [#2223](https://github.com/ffroliva/gflow-cli/pull/2223)), a `pip` or `pipx` install was told
+  "run `gflow update`", the manager installed nothing, and the update ended in "still X" with no cause.
+  `gflow update --check` now reports the Python the release needs and, for `uv tool` and `pipx`, the command
+  that reinstalls under a supported one. `gflow update` still runs the manager first (an older compatible
+  release may install), and when the version does not change it stops with exit 11 naming the Python. The
+  daily notice says the same and points to `gflow update --check`. `--json` gains `blocked_by_python` and
+  `reinstall_command` (null when nothing blocks). A failed lookup blocks nothing. See
+  [USAGE § `gflow update`](docs/USAGE.md#gflow-update).
 
 - **`gflow mcp setup` locates the Microsoft Store build's Claude Desktop config on Windows
   (Refs [#2222](https://github.com/ffroliva/gflow-cli/issues/2222)).** On Windows, `gflow mcp setup`
