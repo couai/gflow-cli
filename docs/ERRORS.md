@@ -18,7 +18,8 @@ An MCP tool call that returns `status: "error"` (or `failed`, `rate_limited`,
 | `title` | yes | Short human summary of the class |
 | `detail` | no | What happened this time |
 | `status` | no | The literal HTTP status of the failed call, when there was one |
-| `remediation_hint` | no | What a person should do, in prose |
+| `remediation` | no | What a person should do, in prose |
+| `remediation_hint` | no | Deprecated alias of `remediation`, same value; removal planned for the next major release. In Python, `GFlowError.remediation_hint` is a property over `remediation` that warns when read; a subclass outside gflow that overrides that property is not consulted when the error is serialised or constructed |
 | `route` | no | Sanitized route name (never a full URL) |
 | `class` | CLI `--json`, worker | The concrete error class name (the worker's `errors/unknown` gives the qualified name, such as `playwright._impl._errors.TimeoutError`) |
 | `exit_code` | CLI `--json`, worker | The process exit code (table below) |
@@ -482,7 +483,10 @@ never retryable) across HTTP 400 replies, RPC error frames, and status polls.
 - `PUBLIC_ERROR_IMAGE_OUTPUT_IP_FILTER` means Flow filtered the generated image because its output
   matched protected intellectual property. gflow does not retry it; describe a
   different, non-copyrighted subject without recognizable characters, logos, or trademarks. Billing
-  for an IP-filtered generation attempt has not been measured live, so `charged` reports `maybe`. A reply that carries generated images beside this reason is
+  for an IP-filtered generation attempt has not been measured live, so `charged` reports `maybe`, and a `movie run` scene refused for this
+  reason is reported `unconfirmed` and is not sent again by a re-run, unless Flow proved it did not charge. When
+  the run ends in an error, that error reads `next_action: reconcile` ([MOVIE](MOVIE.md),
+  [#2232](https://github.com/ffroliva/gflow-cli/issues/2232)). A reply that carries generated images beside this reason is
   still read as the refusal; whether Flow sends one has not been measured.
 
 ### Provider credits
@@ -554,6 +558,7 @@ which is sent once more with the image itself. Exit codes below are the default 
 | Timeout or drop after the request was sent | `TransportTimeoutError` (9) | `maybe` | `reconcile` |
 | Blocked, or no image produced | `ContentPolicyError` (5) | `maybe` | `fix_input` |
 | Any other reply without a readable image | `WireFormatError` (7) | `maybe` | `reconcile` |
+| Returned image fails decode (raw bytes kept at the output path) | `WireFormatError` (7), names the path and interaction id | `yes` | `reconcile` |
 | Image returned but not saved | `ConfigurationError` (11), names the interaction id | `yes` | `reconcile` |
 
 With `reconcile`, check the usage of the key in Google AI Studio before running the command

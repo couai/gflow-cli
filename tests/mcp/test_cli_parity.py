@@ -88,7 +88,7 @@ CLI_TO_MCP: dict[str, str] = {
     # recover an asset the user already paid for. An agent whose generation died at the
     # download is stranded exactly as a CLI user is, so this one is NOT exempt (#865).
     "data download": "gflow_download_media",
-    "data media": "gflow_check_media",
+    "data media": "gflow_show_media",
     "data stats": "gflow_usage_stats",
     "data usage": "gflow_image_usage",
     "image upscale": "gflow_upscale_image",
@@ -169,6 +169,10 @@ _MCP_EXEMPT: dict[str, str] = {
     "character rm": (
         "project character removal is CLI-only. The labs route is irreversible, "
         "and the interactive CLI confirmation has no MCP equivalent"
+    ),
+    "request-key": (
+        "names a CLI command line: an MCP client calls a tool with typed arguments, so it "
+        "has no argv spelling to put in canonical form"
     ),
     # Not a gap: MCP models documentation as resources rather than a tool (#861, #1604, #1685).
     # `gflow://docs` lists the topic index, `gflow://docs/{topic}` serves each page, and
@@ -379,7 +383,7 @@ _LEAF_PARAM_ALIASES: dict[str, str] = {
 }
 
 _OPTION_EXEMPT: dict[str, str] = {
-    "data media:check": "gflow_check_media always performs the check, so it needs no flag",
+    "data media:check": "the --check form is its own tool, gflow_check_media",
     "audio narrate:text_file": "reads a local file; the tool takes the text directly",
     "voice tts:text_file": "reads a local file; the tool takes the text directly",
     "image t2i:prompts": "multi-prompt fan-out is a batch concern; `image batch` is exempt too",
