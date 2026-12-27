@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.124.0] — 2026-12-27
+
 ### Added
 
 - **ElevenLabs text-to-speech provider for `gflow voice tts` (`gflow_voice_tts`) (#2103).**
@@ -20,8 +22,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MCP `--no-spend`, `provider: "elevenlabs"` is refused with 403 (`charged: "no"`).
   API keys and narration text are never included in logs or errors.
 
+### Changed
+
+- **MCP background jobs are SEP-2663 tasks for clients that declare the extension (#1105).** On
+  protocol `2026-07-28` a `wait=false` call answers with `resultType: "task"` and a `taskId` for a
+  client that declares `io.modelcontextprotocol/tasks`; every other client still gets the
+  `pending` reply. **Compatibility:** `tasks/get` and `tasks/cancel` now refuse a client that does
+  not declare the extension with error `-32021`, as the specification requires. Such a client
+  should use `wait=true`.
+
 ### Fixed
 
+- **Signed links and tokens are removed from more error messages and debug files.** This covers signed links,
+  Bearer tokens, Google session cookies and reCAPTCHA tokens (a secret in another format can remain) in the
+  page HTML that the browser engine quotes when a click fails, server replies quoted in an error,
+  Flow replies written to the log, and the asset picker's debug files. The sign-in data in a Google sign-in
+  address is removed too. A program that uses gflow as a library without choosing a traceback format no longer
+  gets local variables in tracebacks.
+- **A reCAPTCHA refusal on the agent-centric composer is typed as `WafRejectionError` (exit 10).** Flow
+  states it as one frame on the `flowCreationAgent/streamCreationAgentChat` stream, which the page aborts
+  on, so the run ended as a `TransportTimeoutError` (exit 9) and callers kept retrying. A single-result run now
+  reads that frame while it waits and reports `PUBLIC_ERROR_UNUSUAL_ACTIVITY` as the classic layout does: not
+  retryable, with a hint to check the project and wait out the cooldown (`charged: maybe`, `next_action:
+  reconcile`). When the read cannot start, the run still ends as exit 9. A user saw exit 10 on one real
+  refusal, on macOS, with an earlier build of this change. Not measured: the released code on a real refusal, whether a refused send is billed, and whether the browser session that reads
+  the stream changes how often Flow refuses ([#2226](https://github.com/ffroliva/gflow-cli/issues/2226)).
 - **Paid narration is not billed twice for one file.** A second `gflow voice tts` run with Gemini or ElevenLabs
   for an output file that is still being narrated is refused before it is billed (exit 11). When the disk is full,
   the error now says that the audio was not saved and may already be billed (#2103).
@@ -9766,7 +9791,8 @@ shell-script template that branches on these codes.
 
 First skeleton. Not functional end-to-end yet.
 
-[Unreleased]: https://github.com/ffroliva/gflow-cli/compare/v0.123.0...HEAD
+[Unreleased]: https://github.com/ffroliva/gflow-cli/compare/v0.124.0...HEAD
+[0.124.0]: https://github.com/ffroliva/gflow-cli/compare/v0.123.0...v0.124.0
 [0.123.0]: https://github.com/ffroliva/gflow-cli/compare/v0.122.0...v0.123.0
 [0.122.0]: https://github.com/ffroliva/gflow-cli/compare/v0.121.0...v0.122.0
 [0.121.0]: https://github.com/ffroliva/gflow-cli/compare/v0.120.0...v0.121.0
