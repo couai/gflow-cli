@@ -20,8 +20,6 @@ uv run --frozen gflow setup
 
 Se conectar um cliente MCP dessa forma, mantenha o repositório e a pasta `.venv` no mesmo local. Se mover o repositório, recrie o ambiente com `uv sync`, altere o comando do servidor `gflow` no cliente para o novo caminho absoluto de `.venv/bin/gflow` (`.venv\Scripts\gflow.exe` no Windows) e reinicie o cliente. O assistente preserva as entradas existentes.
 
-> **A versão 0.124.0 do PyPI** não inclui `gflow setup`. Em uma instalação nova dessa versão, os scripts abaixo instalam a CLI e terminam com o código 11. Para usar o assistente, execute o comando acima.
-
 Na raiz do repositório, execute o comando do seu sistema.
 
 **Windows · PowerShell** · [install.ps1](https://github.com/ffroliva/gflow-cli/blob/develop/install.ps1)
@@ -61,7 +59,7 @@ Quais comandos abrem um navegador com o padrão `GFLOW_CLI_BROWSER_VISIBILITY=au
 
 **Headless** (HTTP direto; o navegador só gera o token do reCAPTCHA)
 
-| Comando | Modo do navegador na v0.124.0 | Motivo |
+| Comando | Modo do navegador na v0.125.0 | Motivo |
 |---|---|---|
 | `image t2i` | headless | Texto para imagem com `nano2` em uma das cinco proporções clássicas medidas (quantidade de 1 a 4); as nove proporções do menu usam a interface do Flow, ou `nano2-lite` / `nano3` em 9:16, quantidade 1, sem referência; sem `--thinking-level`: os formatos de imagem medidos |
 | `image generate` | headless | Resolve para `t2i` ou `i2i`; valem as regras do comando resolvido |
@@ -94,7 +92,7 @@ Quais comandos abrem um navegador com o padrão `GFLOW_CLI_BROWSER_VISIBILITY=au
 
 **Headed** (interface do Flow)
 
-| Comando | Modo do navegador na v0.124.0 | Motivo |
+| Comando | Modo do navegador na v0.125.0 | Motivo |
 |---|---|---|
 | `auth login` | headed | Login interativo; precisa de uma tela uma única vez |
 | `auth accept-upload-terms` | headed | O dono da conta registra os termos de upload de vídeo do Flow uma vez por perfil, num terminal; a persistência do valor em modo headless não foi medida |
@@ -118,9 +116,10 @@ Quais comandos abrem um navegador com o padrão `GFLOW_CLI_BROWSER_VISIBILITY=au
 
 **Sem navegador**
 
-| Comando | Modo do navegador na v0.124.0 | Motivo |
+| Comando | Modo do navegador na v0.125.0 | Motivo |
 |---|---|---|
 | `video assemble` | nenhum | Processamento local com ffmpeg |
+| `video seam` | nenhum | Análise local de vídeo |
 | `video captions` | nenhum | Processamento local com ffmpeg |
 | `image pptx` | nenhum | Conversão local de SVG para PowerPoint |
 | `video transcribe` | nenhum | Chama o endpoint de transcrição configurado |
@@ -139,6 +138,8 @@ Quais comandos abrem um navegador com o padrão `GFLOW_CLI_BROWSER_VISIBILITY=au
 | `reconcile` | nenhum | Lê o projeto do job direto no Flow para resolver um job da fila com resultado desconhecido ([#1199](https://github.com/ffroliva/gflow-cli/issues/1199)) |
 | `auth renew` | nenhum ou headless | Renova as sessões salvas em modo headless, sem login |
 | `credits user` | nenhum ou headless | Lido direto quando a sessão salva é aceita; caso contrário, no navegador do perfil (também `credits list`) |
+| `collection list` | nenhum ou headless | Usa a leitura direta quando disponível; caso contrário, uma página headless do flow.google.com. Vale também para `create`, `move`, `rename` e `delete`; criar uma pasta nova (`create`, `move --create-if-missing`) usa a página headless, exceto com `GFLOW_CLI_WIRE_WRITES=1` e a escrita direta disponível |
+| `setup` | nenhum, ou headed no login | O diagnóstico não abre janela; escolher o login no Chrome abre uma |
 | `video upscale` | nenhum, senão como acima | O GIF de 270p, o 720p original e uma exportação que o Flow já guarda são lidos direto com a sessão salva; o que precisa de token roda em headless, assim como qualquer leitura que falhar ([#1554](https://github.com/ffroliva/gflow-cli/issues/1554)) |
 
 Um envio direto que o Flow recusa como atividade incomum é repetido **uma vez** a partir de um navegador headless novo; uma segunda recusa é final, e uma janela visível só abre quando `--browser-visibility headed` (ou `GFLOW_CLI_BROWSER_VISIBILITY=headed`) está definido. Medido no Windows; macOS e Linux não foram medidos. A regra de rota e as condições que forçam o caminho da interface: [BROWSER_MODES](docs/BROWSER_MODES.md).

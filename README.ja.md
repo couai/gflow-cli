@@ -20,8 +20,6 @@ uv run --frozen gflow setup
 
 この方法で MCP クライアントを接続した場合は、チェックアウト先と `.venv` をそのまま残してください。移動した場合は `uv sync` で環境を再作成し、クライアントの `gflow` サーバーのコマンドを `.venv/bin/gflow`（Windows では `.venv\Scripts\gflow.exe`）の新しい絶対パスに変更して、クライアントを再起動してください。セットアップは既存の設定を上書きしません。
 
-> **PyPI の v0.124.0** には `gflow setup` がありません。以下のスクリプトでこのバージョンを新規インストールすると、CLI のインストール後に終了コード 11 で停止します。ウィザードを使うには上記のコマンドを実行してください。
-
 リポジトリのルートで、OS に合ったコマンドを実行してください。
 
 **Windows · PowerShell** · [install.ps1](https://github.com/ffroliva/gflow-cli/blob/develop/install.ps1)
@@ -61,7 +59,7 @@ bash ./install.sh
 
 **ヘッドレス**（直接 HTTP。ブラウザーは reCAPTCHA トークンの発行のみ）
 
-| コマンド | v0.124.0 でのブラウザーモード | 理由 |
+| コマンド | v0.125.0 でのブラウザーモード | 理由 |
 |---|---|---|
 | `image t2i` | headless | `nano2` で計測済みの 5 つの標準アスペクト比のいずれか（枚数 1-4）、または `nano2-lite` / `nano3` で 9:16、枚数 1、参照画像なしのテキストから画像の生成。`--thinking-level` は指定しないこと。これらが計測済みの画像リクエスト形式です（ドロップダウンの 9 つの比率は Flow のヘッド付き UI を使用） |
 | `image generate` | headless | `t2i` または `i2i` に解決され、解決後のコマンドと同じルールが適用されます |
@@ -94,7 +92,7 @@ bash ./install.sh
 
 **ヘッド付き**（Flow の UI）
 
-| コマンド | v0.124.0 でのブラウザーモード | 理由 |
+| コマンド | v0.125.0 でのブラウザーモード | 理由 |
 |---|---|---|
 | `auth login` | headed | 対話型のサインインです。一度だけディスプレイが必要です |
 | `auth accept-upload-terms` | headed | アカウント所有者が、プロファイルごとに一度、ターミナルから Flow の動画アップロード規約への同意を記録します。ヘッドレスでこの値が保持されるかは未計測です |
@@ -118,9 +116,10 @@ bash ./install.sh
 
 **ブラウザーなし**
 
-| コマンド | v0.124.0 でのブラウザーモード | 理由 |
+| コマンド | v0.125.0 でのブラウザーモード | 理由 |
 |---|---|---|
 | `video assemble` | none | ローカルの ffmpeg 処理 |
+| `video seam` | none | ローカルの動画解析 |
 | `video captions` | none | ローカルの ffmpeg 処理 |
 | `image pptx` | none | ローカルの SVG から PowerPoint への変換 |
 | `video transcribe` | none | 設定済みの文字起こしエンドポイントを呼び出します |
@@ -139,6 +138,8 @@ bash ./install.sh
 | `reconcile` | none | ジョブの Flow プロジェクトを直接読み取り、結果が不明なキュー内ジョブを確定します（[#1199](https://github.com/ffroliva/gflow-cli/issues/1199)） |
 | `auth renew` | none または headless | サインインなしで、保存済みセッションをヘッドレスで更新します |
 | `credits user` | none または headless | 保存済みセッションが受け付けられる場合は直接読み取り、それ以外はプロファイルのブラウザーで読み取ります（`credits list` も同様） |
+| `collection list` | none または headless | 直接読み取りが利用できる場合はブラウザーなし、それ以外はヘッドレスの flow.google.com ページを使います。`create`、`move`、`rename`、`delete` も同様です。新しいフォルダーの作成（`create`、`move --create-if-missing`）は `GFLOW_CLI_WIRE_WRITES=1` を設定し、直接書き込みが利用できる場合を除き、ヘッドレスのページを使います |
+| `setup` | none、サインイン時は headed | 診断ではウィンドウを開きません。Chrome でのサインインを選ぶと開きます |
 | `video upscale` | none、それ以外は上記のとおり | 270p GIF、720p のオリジナル、Flow が既に保持している書き出しは、保存済みセッションで直接読み取ります。トークンが必要な処理はヘッドレスで実行し、読み取りに失敗した場合も同様です（[#1554](https://github.com/ffroliva/gflow-cli/issues/1554)） |
 
 Flow が異常なアクティビティとして拒否した直接送信は、新しいヘッドレスブラウザーから **1 回だけ**再試行します。2 回目の拒否は確定となり、ヘッド付きのウィンドウが開くのは `--browser-visibility headed`（または `GFLOW_CLI_BROWSER_VISIBILITY=headed`）を指定した場合のみです。Windows で計測済みで、macOS と Linux は未計測です。経路の決定ルールと、UI 経路が強制される条件は [BROWSER_MODES](https://ffroliva.github.io/gflow-cli/docs/BROWSER_MODES/) を参照してください。

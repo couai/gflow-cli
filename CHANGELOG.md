@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.125.0] — 2026-12-30
+
 ### Added
 
 - **`idempotency_key` on the MCP generation tools (#2238).** A client that repeats
@@ -14,10 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   same key gets the recorded outcome and `idempotent_replay: true`, and no second generation is
   submitted. The same key with other arguments is refused. It holds across processes that share one
   `GFLOW_CLI_HOME`, and a job whose process died after its submit is never sent again. The parameter
-  is optional and calls without it behave as before; the CLI has no equivalent yet. Measured offline
-  with real processes; not measured against Flow.
+  is optional and calls without it behave as before; the CLI has no equivalent yet. Measured on
+  Flow with `gflow_generate_image`; the three video tools are measured offline only.
 - **Guided installation and `gflow setup`.** Bash and PowerShell installers bootstrap
-  uv and the CLI. The wizard offers Chrome sign-in and assistant selection, then runs
+  uv and the CLI, and offer to upgrade an older one. The wizard offers Chrome sign-in
+  and assistant selection, then runs
   diagnostics. Use `gflow setup --non-interactive` for diagnostics without prompts.
 - **Flow project collections (folders) over the wire (`gflow collection` & MCP twins, 0 credits).**
   Added `gflow collection list|create|move|rename|delete` and matching credit-free MCP tools
@@ -102,6 +105,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that omit the extension now receive `-32021`, as they do for `tasks/get` and `tasks/cancel`.
   gflow does not request task input, so clients that declare Tasks still receive `-32601`.
 
+- **Flow Music is described in the architecture guide (#1539).** `docs/ARCHITECTURE.md` covers its
+  separate sign-in, request sequence and design decisions. `docs/USAGE.md` states that songs are
+  instrumental only and that `--max-credits` estimates each Flow Music
+  song at 5 credits.
+
 ### Security
 
 - **A release is published only from a tag signed by a listed key.** The release workflow used to
@@ -121,7 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`gflow serve` warns when it listens beyond this machine**, because it does not encrypt the
   bearer token. `docs/MCP.md` explains an SSH tunnel and a TLS proxy.
-- **The MCP rate limit covers every spending tool.** `gflow_movie_run` and the `4k`/`8k` upscales
+- **The MCP rate limit covers every tool that spends Flow or ElevenLabs credits.**
+  `gflow_movie_run` and the `4k`/`8k` upscales
   skipped it, although the documentation said all spending tools were limited. They now answer
   `status: "rate_limited"` when the bucket is empty.
 - **`media trash` and `media restore` (and the MCP twins) work on uploaded images.** Flow takes an
@@ -129,7 +138,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gflow now reads the item id from the project's listing, also for an id the catalog does not know.
 - **`--duration` on right-to-left Flow pages (#2333).** The slider now moves up from its minimum in
   either reading direction. Duration and count checks recognise Arabic and Persian digits and
-  leading direction marks.
+  leading direction marks. Measured on the settings only: a finished video and a page that shows
+  Arabic-Indic digits are not measured, so #2333 stays open.
 - **`image i2i --ref` sends an image of the project directly by its media id, also when its local file
   is kept.** It went through Flow's composer, whose picker lists only images outside every
   collection, so an image inside one stopped with exit 32. This holds for `nano2` at the five common
@@ -9927,7 +9937,8 @@ shell-script template that branches on these codes.
 
 First skeleton. Not functional end-to-end yet.
 
-[Unreleased]: https://github.com/ffroliva/gflow-cli/compare/v0.124.0...HEAD
+[Unreleased]: https://github.com/ffroliva/gflow-cli/compare/v0.125.0...HEAD
+[0.125.0]: https://github.com/ffroliva/gflow-cli/compare/v0.124.0...v0.125.0
 [0.124.0]: https://github.com/ffroliva/gflow-cli/compare/v0.123.0...v0.124.0
 [0.123.0]: https://github.com/ffroliva/gflow-cli/compare/v0.122.0...v0.123.0
 [0.122.0]: https://github.com/ffroliva/gflow-cli/compare/v0.121.0...v0.122.0

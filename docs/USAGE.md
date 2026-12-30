@@ -143,7 +143,7 @@ Note: `--profile NAME` is **per-subcommand**, not global — pass it after the s
 
 ### `gflow collection`
 
-Manage nested Google Flow project folders over the wire (0 credits, automatic headless fallback under a proxy):
+Manage nested Google Flow project folders over the wire (0 credits). Making a new folder (`create`, `move --create-if-missing`) uses a headless browser unless `GFLOW_CLI_WIRE_WRITES=1` and the direct write is available; every other step uses one only when the direct read is off (the macOS default) or unavailable, for example under a proxy:
 
 ```bash
 gflow collection list --project <PROJECT_ID> [--items] [--collection PATH_OR_ID] [--json]
@@ -672,7 +672,7 @@ seconds = 30.0          # Flow Music accepts 0.5 to 600
 source = "flow-music"   # requires --allow-public-clips and `gflow auth login --music`
 ```
 
-- **Flow Music (`source = "flow-music"`).** Sign in once per profile with `gflow auth login --music [--profile NAME]`; subsequent runs renew the Supabase refresh token without a browser and save the rotated token with owner-only permissions. Because Flow Music serves clips from an unlisted public URL by default, `--allow-public-clips` is required before any request is sent (otherwise exit 11, nothing billed). Flow Music ignores exact clip durations, so gflow trims or loops the delivered audio to `seconds` as MP3 (using PyAV from `gflow-cli[chain]`, or `ffmpeg` on `PATH`) and records both `requested_seconds`, `delivered_seconds`, and `public_url` in `manifest.json`. `influence` is not supported by Flow Music and is refused pre-submit.
+- **Flow Music (`source = "flow-music"`).** Sign in once per profile with `gflow auth login --music [--profile NAME]`; subsequent runs renew the Supabase refresh token without a browser and save the rotated token with owner-only permissions. Because Flow Music serves clips from an unlisted public URL by default, `--allow-public-clips` is required before any request is sent (otherwise exit 11, nothing billed). Flow Music ignores exact clip durations, so gflow trims or loops the delivered audio to `seconds` as MP3 (using PyAV from `gflow-cli[chain]`, or `ffmpeg` on `PATH`) and records both `requested_seconds`, `delivered_seconds`, and `public_url` in `manifest.json`. `influence` is not supported by Flow Music and is refused pre-submit. Songs are instrumental only: gflow has no option for lyrics. Only the trimmed or looped MP3 is saved; the complete song is at `public_url`, and how long it stays there is not measured, so download it if you want to keep it. Do that before `--force`, which replaces the record. Flow Music also marked the measured clips as allowed for public use (`allow_public_use: true`); gflow does not change that setting. How it works: [ARCHITECTURE § Flow Music](ARCHITECTURE.md#flow-music-a-separate-service).
 - **Openverse (`source = "openverse"`).** Free, no account and no key: the prompt is a search of
   [Openverse](https://openverse.org)'s audio library (Freesound and Jamendo recordings), not a
   generation, so write it as plain search words (`door slam`, `rain on a window`) and expect a
@@ -701,10 +701,13 @@ source = "flow-music"   # requires --allow-public-clips and `gflow auth login --
 - **`--dry-run`** lists the sounds as `planned` with the seconds to generate and the expected
   cost; it needs no key and sends nothing. With `--max-credits` it fails as the run would
   (exit 45) when the expected cost exceeds the cap.
-- **`--max-credits N`** caps the run's summed cost in ElevenLabs credits, checked against
-  estimates. Before each request the run adds the next sound's expected cost (10 per second) to
-  what it has spent, as reported by the reply's `character-cost` header, and refuses a request
-  whose estimate would exceed the cap (exit 45). The estimate does not bound the charge: if a
+- **`--max-credits N`** caps the run's summed cost in the credits of the plan's provider
+  (ElevenLabs or Flow Music), checked against estimates. Before each request the run adds the next
+  sound's expected cost (ElevenLabs: 10 per second; Flow Music: 5 per song, whatever its length) to
+  what it has spent, and refuses a request whose estimate would exceed the cap (exit 45). The spent
+  figure comes from ElevenLabs' `character-cost` reply header, or from the Flow Music balance read
+  before and after the song. That difference includes anything else the account spends on Flow Music in
+  between, so `spent` can be higher than the run's own charge. The estimate does not bound the charge: if a
   reply charges more than its estimate, the run can pass the cap by the difference; it then
   stops after that sound, also with exit 45. A reply that states no charge leaves the sound's
   `cost` `null` (its `estimated_cost` is still recorded) and the file is kept; `spent` then
@@ -1070,6 +1073,9 @@ Options:
                                                               [default: 9:16]
   -n, --count INTEGER       How many images to generate (1-4).  [default: 1]
   --out PATH                Output directory (see "Output paths" below).
+  --collection ID_OR_PATH   Move the images into this Flow collection and save
+                            them under its path. See "gflow collection".
+                            Single-prompt only.
   --project ID              Generate in this EXISTING Flow project instead of a
                             scratch project. Required to reference locked
                             entities/assets in that project. With several
@@ -1257,6 +1263,7 @@ Options:
   -n, --count INTEGER       How many images to generate (1-4).  [default: 1]
   --out PATH                Output directory (same semantics as t2i).
   --out-file PATH           Explicit destination file path (same semantics as t2i).
+  --collection ID_OR_PATH   Flow collection for the images (same as t2i).
   --project ID              Generate in this EXISTING Flow project (skip scratch).
   --reference-entity ID     Flow CHARACTER entity id to reference (repeatable;
                             must live in --project). Counts toward the ref cap.
@@ -2974,7 +2981,7 @@ Exit codes: `0` success (including `not_found_on_flow` with `--check`), `7` unre
 
 ## `gflow media trash` and `gflow media restore`
 
-Move generated media items (images, videos) to Flow's Trash or restore them back to the project ([#1363](https://github.com/ffroliva/gflow-cli/issues/1363)).
+Move generated media items (images, videos) and uploaded images to Flow's Trash or restore them back to the project ([#1363](https://github.com/ffroliva/gflow-cli/issues/1363)).
 
 Flow provides a restorable Trash: moving an item to Trash removes it from Flow project views and collections without permanently destroying it. Trashing and restoring are **credit-free** (0 credits) and execute directly over the wire using batchexecute RPC `pGCYOe`. When the direct read is off or unavailable, the same RPC is sent from a flow.google.com page in a headless browser under the default `auto` visibility; `GFLOW_CLI_BROWSER_VISIBILITY=headed` shows it ([#1554](https://github.com/ffroliva/gflow-cli/issues/1554)). The `--json` result reports `route` (`direct` or `ui`) and `visibility` (`null` on the direct route).
 

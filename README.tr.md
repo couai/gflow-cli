@@ -22,8 +22,6 @@ uv run --frozen gflow setup
 
 Bir MCP istemcisini bu şekilde bağlarsanız depoyu ve `.venv` dizinini aynı konumda tutun. Depoyu taşırsanız ortamı `uv sync` ile yeniden oluşturun. İstemcideki `gflow` sunucu komutunu `.venv/bin/gflow` dosyasının (Windows’ta `.venv\Scripts\gflow.exe`) yeni mutlak yoluyla değiştirip istemciyi yeniden başlatın. Sihirbaz mevcut kayıtları korur.
 
-> **PyPI’daki 0.124.0 sürümünde** `gflow setup` yoktur. Aşağıdaki betikler bu sürümü ilk kez kurarken CLI’ı yükler ve ardından 11 çıkış koduyla durur. Sihirbazı kullanmak için yukarıdaki komutu çalıştırın.
-
 Depo kök dizininde işletim sisteminize uygun komutu çalıştırın.
 
 **Windows · PowerShell** · [install.ps1](https://github.com/ffroliva/gflow-cli/blob/develop/install.ps1)
@@ -63,7 +61,7 @@ Varsayılan `GFLOW_CLI_BROWSER_VISIBILITY=auto` ile hangi komutların tarayıcı
 
 **Başsız (headless)** (doğrudan HTTP; tarayıcı yalnızca reCAPTCHA belirtecini üretir)
 
-| Komut | v0.124.0'daki tarayıcı kipi | Neden |
+| Komut | v0.125.0'daki tarayıcı kipi | Neden |
 |---|---|---|
 | `image t2i` | headless | `nano2` ile beş klasik ölçülmüş en-boy oranından birinde (adet 1-4) veya `nano2-lite` / `nano3` ile 9:16, adet 1, referanssız metinden görsele; `--thinking-level` olmadan: ölçülmüş görsel biçimleri (dokuz açılır menü oranı Flow'un pencereli arayüzünü kullanır) |
 | `image generate` | headless | `t2i` veya `i2i` olarak çözümlenir; çözümlenen komuta aynı kurallar uygulanır |
@@ -96,7 +94,7 @@ Varsayılan `GFLOW_CLI_BROWSER_VISIBILITY=auto` ile hangi komutların tarayıcı
 
 **Pencereli (headed)** (Flow'un arayüzü)
 
-| Komut | v0.124.0'daki tarayıcı kipi | Neden |
+| Komut | v0.125.0'daki tarayıcı kipi | Neden |
 |---|---|---|
 | `auth login` | headed | Etkileşimli oturum açma; bir kez ekran gerekir |
 | `auth accept-upload-terms` | headed | Hesap sahibi Flow'un video yükleme koşullarını profil başına bir kez, terminalden kaydeder; değerin başsız kalıcılığı ölçülmedi |
@@ -120,9 +118,10 @@ Varsayılan `GFLOW_CLI_BROWSER_VISIBILITY=auto` ile hangi komutların tarayıcı
 
 **Tarayıcı yok**
 
-| Komut | v0.124.0'daki tarayıcı kipi | Neden |
+| Komut | v0.125.0'daki tarayıcı kipi | Neden |
 |---|---|---|
 | `video assemble` | none | Yerel ffmpeg işlemi |
+| `video seam` | none | Yerel video analizi |
 | `video captions` | none | Yerel ffmpeg işlemi |
 | `image pptx` | none | Yerel SVG'den PowerPoint'e dönüştürme |
 | `video transcribe` | none | Yapılandırılmış döküm uç noktasını çağırır |
@@ -141,6 +140,8 @@ Varsayılan `GFLOW_CLI_BROWSER_VISIBILITY=auto` ile hangi komutların tarayıcı
 | `reconcile` | none | Sonucu bilinmeyen bir kuyruk işini kesinleştirmek için işin Flow projesini doğrudan okur ([#1199](https://github.com/ffroliva/gflow-cli/issues/1199)) |
 | `auth renew` | none veya headless | Kayıtlı oturumları oturum açmadan, başsız yeniler |
 | `credits user` | none veya headless | Kayıtlı oturum kabul edildiğinde doğrudan okunur; aksi halde profilin tarayıcısında (`credits list` de öyle) |
+| `collection list` | none veya headless | Doğrudan okuma kullanılabiliyorsa tarayıcı açmaz; aksi halde başsız bir flow.google.com sayfası kullanır. `create`, `move`, `rename` ve `delete` de öyle; yeni klasör oluşturma (`create`, `move --create-if-missing`), `GFLOW_CLI_WIRE_WRITES=1` ayarlı ve doğrudan yazma kullanılabilir olmadıkça başsız sayfayı kullanır |
+| `setup` | none; oturum açarken headed | Tanılama pencere açmaz; Chrome ile oturum açma seçilirse pencere açılır |
 | `video upscale` | none, aksi halde yukarıdaki gibi | 270p GIF, 720p orijinal ve Flow'un zaten tuttuğu bir dışa aktarma kayıtlı oturumla doğrudan okunur; belirteç gerektiren her şey başsız çalışır, başarısız her okuma da öyle ([#1554](https://github.com/ffroliva/gflow-cli/issues/1554)) |
 
 Flow'un olağandışı etkinlik diyerek reddettiği bir doğrudan gönderim, yeni bir başsız tarayıcıdan **bir kez** yeniden denenir; ikinci ret kesindir ve pencereli tarayıcı yalnızca `--browser-visibility headed` (veya `GFLOW_CLI_BROWSER_VISIBILITY=headed`) ayarlandığında açılır. Windows'ta ölçülmüştür; macOS ve Linux ölçülmemiştir. Yönlendirme kuralı ve arayüz yolunu zorunlu kılan koşullar: [BROWSER_MODES](docs/BROWSER_MODES.md).

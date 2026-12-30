@@ -20,8 +20,6 @@ uv run --frozen gflow setup
 
 如果通过此方式连接 MCP 客户端，请保留仓库和 `.venv` 的原有位置。移动仓库后，请用 `uv sync` 重建环境，将客户端中 `gflow` 服务器的启动命令改为 `.venv/bin/gflow`（Windows 上为 `.venv\Scripts\gflow.exe`）的新绝对路径，然后重启客户端。重新运行向导不会覆盖已有配置。
 
-> **PyPI 上的 v0.124.0** 不包含 `gflow setup`。首次安装此版本时，以下脚本会先安装 CLI，然后以退出码 11 结束。如需使用设置向导，请运行上方的命令。
-
 在仓库根目录中，运行适用于你操作系统的命令。
 
 **Windows · PowerShell** · [install.ps1](https://github.com/ffroliva/gflow-cli/blob/develop/install.ps1)
@@ -58,7 +56,7 @@ bash ./install.sh
 
 **无头**（直接 HTTP；浏览器只生成 reCAPTCHA 令牌）
 
-| 命令 | v0.124.0 中的浏览器模式 | 原因 |
+| 命令 | v0.125.0 中的浏览器模式 | 原因 |
 |---|---|---|
 | `image t2i` | headless | 使用 `nano2` 在五种经典实测比例之一进行文生图（数量 1-4），或 9:16、数量 1、无参考图的 `nano2-lite` / `nano3`，均不带 `--thinking-level`：已测量的图片请求形态（九种额外菜单比例通过有头的 Flow 界面处理） |
 | `image generate` | headless | 解析为 `t2i` 或 `i2i`；解析后的命令适用相同规则 |
@@ -91,7 +89,7 @@ bash ./install.sh
 
 **有头**（Flow 的界面）
 
-| 命令 | v0.124.0 中的浏览器模式 | 原因 |
+| 命令 | v0.125.0 中的浏览器模式 | 原因 |
 |---|---|---|
 | `auth login` | headed | 交互式登录；需要一次图形界面 |
 | `auth accept-upload-terms` | headed | 账户所有者在终端中为每个配置文件记录一次 Flow 的视频上传条款；无头模式下该值能否保留尚未测量 |
@@ -115,9 +113,10 @@ bash ./install.sh
 
 **不使用浏览器**
 
-| 命令 | v0.124.0 中的浏览器模式 | 原因 |
+| 命令 | v0.125.0 中的浏览器模式 | 原因 |
 |---|---|---|
 | `video assemble` | none | 本地 ffmpeg 处理 |
+| `video seam` | none | 本地视频分析 |
 | `video captions` | none | 本地 ffmpeg 处理 |
 | `image pptx` | none | 本地 SVG 转 PowerPoint |
 | `video transcribe` | none | 调用已配置的转写端点 |
@@ -136,6 +135,8 @@ bash ./install.sh
 | `reconcile` | none | 直接读取任务所在的 Flow 项目，确定结果未知的队列任务（[#1199](https://github.com/ffroliva/gflow-cli/issues/1199)） |
 | `auth renew` | none or headless | 以无头方式刷新已保存的会话，无需登录 |
 | `credits user` | none or headless | 已保存的会话被接受时直接读取；否则在该配置文件的浏览器中读取（`credits list` 同样） |
+| `collection list` | none or headless | 直接读取可用时不使用浏览器；否则使用无头的 flow.google.com 页面。`create`、`move`、`rename`、`delete` 同样；新建文件夹（`create`、`move --create-if-missing`）使用无头页面，除非设置 `GFLOW_CLI_WIRE_WRITES=1` 且直接写入可用 |
+| `setup` | none；登录时为 headed | 诊断不打开窗口；选择 Chrome 登录时会打开窗口 |
 | `video upscale` | none, else as above | 270p GIF、720p 原始文件和 Flow 已有的导出文件用已保存的会话直接读取；需要令牌的操作以无头模式运行；任何读取失败（包括限流）时同样如此（[#1554](https://github.com/ffroliva/gflow-cli/issues/1554)） |
 
 Flow 以异常活动为由拒绝的直接提交，会从一个新的无头浏览器**重试一次**；第二次拒绝即为最终结果，只有设置了 `--browser-visibility headed`（或 `GFLOW_CLI_BROWSER_VISIBILITY=headed`）时才会打开有头窗口。已在 Windows 上测量；macOS 和 Linux 尚未测量。路由规则以及强制走 UI 路径的条件见 [BROWSER_MODES](docs/BROWSER_MODES.md)。
