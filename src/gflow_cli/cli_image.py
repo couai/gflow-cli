@@ -655,11 +655,10 @@ _ui_mode_option = click.option(
     type=click.Choice([m.value for m in UiMode], case_sensitive=False),
     default=None,
     help=(
-        "Which Flow UI arm to require: 'classic' (hard aspect controls), "
-        "'agentic' (chat surface; needed for -i), or 'auto' (default) — which "
-        "resolves to classic, the only arm that can satisfy an image request. "
-        "gflow switches to it and aborts (exit 28, retryable) if it can't be "
-        "reached. Overrides GFLOW_CLI_UI_MODE. Single-prompt only."
+        "Image UI mode. On labs.google, 'auto' (default) requests 'classic' unless -i "
+        "requires 'agentic'. An unavailable mode exits 28. 'agentic' rules out direct HTTP. "
+        "UI recovery on flow.google.com can leave the Agent switch off. "
+        "Overrides GFLOW_CLI_UI_MODE. Single-prompt only."
     ),
 )
 
@@ -1802,6 +1801,8 @@ def _planned_i2i_visibility(
     profile_name: str,
     project_id: str | None,
     transport: str | None,
+    *,
+    count: int,
 ) -> BrowserVisibility:
     """The launch visibility of an i2i request, decided before launch on the request the
     client sends. A new project holds none of the references, so a run without ``--project``
@@ -1811,6 +1812,8 @@ def _planned_i2i_visibility(
     refs = [r for r in params.classified_refs if isinstance(r, ImageRef)]
     uuid_refs = _enrich_uuid_refs(refs, profile_name, project_id=project_id)
     request = i2i_request(params, uuid_refs)
+    if count != request.count:
+        request = replace(request, count=count)
     return image_visibility(settings, request, project_id=project_id, transport=transport)
 
 
@@ -1846,7 +1849,7 @@ async def _run_i2i(
         async with FlowApiClient(
             profile_dir=profile_dir,
             visibility=_planned_i2i_visibility(
-                settings, params, profile_name, project_id, transport
+                settings, params, profile_name, project_id, transport, count=count
             ),
             transport=transport,
             out_dir=out if out is not None else output_root,

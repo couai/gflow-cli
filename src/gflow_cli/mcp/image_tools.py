@@ -22,6 +22,7 @@ from gflow_cli.mcp.generation_params import BrowserVisibilityParam, checked_prom
 from gflow_cli.mcp.generation_params import adapt_tools as _adapt_tools
 from gflow_cli.mcp.generation_params import bad_param as _bad_param
 from gflow_cli.mcp.generation_params import validate_image_options as _validate_image_options
+from gflow_cli.mcp.idempotency import IdempotencyKeyParam
 from gflow_cli.mcp.out_file import OutFileParam
 from gflow_cli.mcp.server import server
 
@@ -150,6 +151,16 @@ def _collect_collection_target_ids(profile: str, result: dict[str, Any]) -> list
     return []
 
 
+def _apply_moved_paths(result: dict[str, Any], local: dict[str, Any]) -> None:
+    result["collection"]["local_files"] = local
+    moved = {Path(m["from"]).resolve(): m["to"] for m in local["moved"]}
+    for key, value in result.items():
+        if key == "files":
+            result[key] = [moved.get(Path(f).resolve(), f) for f in value]
+        elif isinstance(value, str) and key != "status" and value:
+            result[key] = moved.get(Path(value).resolve(), value)
+
+
 async def _maybe_move_to_collection(
     result: dict[str, Any],
     *,
@@ -161,6 +172,14 @@ async def _maybe_move_to_collection(
 ) -> None:
     """Move completed image(s) into ``collection`` without hiding generated files on failure."""
     if not (collection and collection.strip() and wait and result.get("status") == "completed"):
+        return
+    if result.get("idempotent_replay"):
+        # The queue records generation, not the subsequent Flow move and local file adoption.
+        if "collection" not in result and "collection_move_error" not in result:
+            result["collection_move_error"] = (
+                "The original collection move outcome is unknown. Replay skipped the move. "
+                "Check the collection before moving the images."
+            )
         return
     move_project = result.get("flow_project_id") or project
     target_ids = _collect_collection_target_ids(profile, result)
@@ -192,13 +211,7 @@ async def _maybe_move_to_collection(
         optional = ("listing_pending", "missing_ids")
         result["collection"] |= {k: move_res[k] for k in optional if move_res.get(k)}
         if local := move_res.get("local_files"):
-            result["collection"]["local_files"] = local
-            moved = {Path(m["from"]).resolve(): m["to"] for m in local["moved"]}
-            for key, value in result.items():
-                if key == "files":
-                    result[key] = [moved.get(Path(f).resolve(), f) for f in value]
-                elif isinstance(value, str) and key != "status" and value:
-                    result[key] = moved.get(Path(value).resolve(), value)
+            _apply_moved_paths(result, local)
         saved = len(result.get("files") or [])
         if len(target_ids) < saved:
             result["collection_move_error"] = (
@@ -234,21 +247,19 @@ async def _maybe_move_to_collection(
         "docs/REFERENCE_STRATEGIES.md. "
         "On accounts served from flow.google.com, use an existing project and local "
         "reference files. The picker uses @Name or reference_entity_names to find characters. "
-        "Same-project catalogued UUIDs attach in place (#995); an uncaptioned one goes alone, "
-        "over direct HTTP (nano2 at a classic aspect, count 1-4; or nano2-lite/nano3 at "
-        "9:16, count 1, and no thinking_level or resolution); UI refuses them. "
-        "Other UUIDs can only go by id over HTTP: "
-        "one with nano2 at one of the five classic aspects, or 2-4 with nano2 (captioned, "
-        "in-project ones with no local file kept, 9:16, count 1), or 2-5 with nano3 (the same at "
-        "3:4), or one with nano2-lite/nano3 at 9:16, count 1, never with a "
-        "thinking_level or resolution (1k/2k, nano3 only, UI route; #933, #1906, #1922, #1985; "
-        "an unknown id is exit 32). Any other UUID, an entity "
-        "id with no name (not in reference_entity_names nor an @Name in the prompt) "
-        "are not ported to it yet and fail before submit; retrying will not clear it. On an "
-        "agent-only composer (#799) only text-to-image runs, so reference_images and character "
-        "references fail there too. Measured shapes are sent over direct HTTP with a headless "
-        "browser that only mints the reCAPTCHA token; other shapes open a visible browser "
-        "(browser_visibility overrides). The result names route, visibility and retried. "
+        "Same-project catalogued UUIDs attach in place (#995). At count 1, nano3 sends "
+        "text alone or one or two distinct captioned images from this project over direct "
+        "HTTP at all five classic aspects. Foreign or uncatalogued UUIDs require direct HTTP "
+        "(#933). With nano3 use one image at 9:16 or 2 to 5 distinct captioned images at "
+        "3:4, count 1. With nano2-lite use one at 9:16, count 1. With nano2 use one at a "
+        "classic aspect, count 1-4, or 2-4 distinct captioned images at 9:16, count 1. "
+        "Uncaptioned references go alone over direct HTTP (#1906, #1922). "
+        "Omit thinking_level and resolution for direct requests. Resolution (1k/2k, "
+        "nano3 only) requires the UI (#1985). An unknown id is exit 32. Unsupported "
+        "UUID combinations and character IDs without names fail before submit. An "
+        "agent-only composer (#799) supports text-to-image only. Direct HTTP uses a "
+        "browser to mint the reCAPTCHA token. Local nano3 files launch headed under auto "
+        "and may go direct after upload. The result names route, visibility and retried. "
         "Returns local file paths to the generated images; fewer than count adds images_missing "
         "to warnings, a saved image off the requested aspect, identical to a reference or under "
         "8 KB adds aspect_mismatch, echoed_reference or tiny_file, a model Flow is retiring adds "
@@ -256,7 +267,8 @@ async def _maybe_move_to_collection(
         "under another title adds project_title_unconfirmed. "
         "Pass optional collection (collection UUID or slash path like 'World/Locs/Area/Assets') "
         "to automatically move generated image(s) into that Flow folder (creating missing path "
-        "segments if needed, 0 credits; requires wait=True)."
+        "segments if needed, 0 credits; requires wait=True). An idempotent replay never repeats "
+        "the move and reports an unknown move outcome in collection_move_error."
     ),
 )
 @common._guarded
@@ -281,6 +293,7 @@ async def gflow_generate_image(
     out_file: OutFileParam = None,
     wait: _WaitParam = True,
     browser_visibility: BrowserVisibilityParam = None,
+    idempotency_key: IdempotencyKeyParam = None,
 ) -> dict[str, Any]:
     """Generate an image via Google Flow's Imagen.
 
@@ -329,13 +342,11 @@ async def gflow_generate_image(
             fresh Flow project.
         instructions: Optional list of custom agent instructions to add or enable
             (only in agentic mode).
-        ui_mode: Required Flow UI arm — 'classic' (hard aspect controls),
-            'agentic' (chat surface; forced automatically when instructions are
-            given), or 'auto' (bind whatever renders, the default). On the UI
-            path, if the arm can't be reached, generation aborts before
-            submitting (no credits); 'agentic' always takes the UI path, while
-            'classic' and 'auto' may run on the direct path, which has no editor
-            to verify. Overrides GFLOW_CLI_UI_MODE.
+        ui_mode: On the labs UI, 'auto' requests 'classic' unless instructions
+            require 'agentic'. An unavailable mode fails before submission.
+            'agentic' rules out direct HTTP. On flow.google.com the editor has
+            separate checks and UI recovery can leave the Agent switch off.
+            Overrides GFLOW_CLI_UI_MODE.
         thinking_level: Optional image thinking level in Flow's settings pane —
             'low', 'medium', or 'high' (mirrors CLI ``--thinking-level``; omit
             to leave Flow's current setting untouched).
@@ -399,6 +410,7 @@ async def gflow_generate_image(
             browser_visibility=browser_visibility,
             output_file=output,
             wait=wait,
+            idempotency_key=idempotency_key,
             rate_limited=_rate_limited,
         )
 
@@ -467,12 +479,15 @@ async def gflow_generate_image(
     if tool_specs:
         payload["tool_specs"] = list(tool_specs)
         payload["prompt_files"] = checked_prompt_files(prompt, tool_specs)[0]
+    if collection:  # applied below, after the job; recorded so an idempotency_key covers it
+        payload["collection"] = collection
 
     result = await common._run_generation_task(
         profile=resolved_profile,
         task_type=task_type,
         payload=payload,
         wait=wait,
+        idempotency_key=idempotency_key,
     )
 
     await _maybe_move_to_collection(

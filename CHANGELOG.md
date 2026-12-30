@@ -9,10 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`idempotency_key` on the MCP generation tools (#2238).** A client that repeats
+  `gflow_generate_image`, `gflow_generate_video`, `gflow_extend_video` or `gflow_edit_video` with the
+  same key gets the recorded outcome and `idempotent_replay: true`, and no second generation is
+  submitted. The same key with other arguments is refused. It holds across processes that share one
+  `GFLOW_CLI_HOME`, and a job whose process died after its submit is never sent again. The parameter
+  is optional and calls without it behave as before; the CLI has no equivalent yet. Measured offline
+  with real processes; not measured against Flow.
 - **Guided installation and `gflow setup`.** Bash and PowerShell installers bootstrap
   uv and the CLI. The wizard offers Chrome sign-in and assistant selection, then runs
   diagnostics. Use `gflow setup --non-interactive` for diagnostics without prompts.
-
 - **Flow project collections (folders) over the wire (`gflow collection` & MCP twins, 0 credits).**
   Added `gflow collection list|create|move|rename|delete` and matching credit-free MCP tools
   (`gflow_list_collections`, `gflow_create_collection`, `gflow_move_to_collection`,
@@ -54,6 +60,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`nano3` can use direct HTTP at all five classic aspect ratios.** On `flow.google.com`,
+  the CLI and MCP can request one image at `9:16`, `16:9`, `1:1`, `4:3` or `3:4` using
+  text alone or one or two distinct, captioned references from the same project.
+  The previous shapes still work, including one foreign or uncaptioned reference at
+  `9:16` and two to five distinct captioned references at `3:4`. Local `nano3` files
+  still launch a headed browser under `auto`. A qualifying request can go direct after upload.
+  Contributor measurements cover the twelve new combinations. Each used zero Veo credits
+  and counted toward the daily image quota. Explicit resolution, thinking level, characters
+  and dropdown-only aspects still require the composer.
+- **`image i2i` uses the requested count when choosing how to launch the browser.**
+  With `--count` above 1 and a project image reference, `nano3` and `nano2-lite`
+  start headed under `auto`, avoiding an extra browser launch.
 - **`gflow auth renew -o id` sends preflight refusal text to stderr**, leaving stdout empty for scripts.
 - **Collection CLI profile setup errors use the typed preflight output.** `collection list`,
   `create`, `move`, `rename` and `delete` now exit 2 with `charged: no` when no profile exists
@@ -80,9 +98,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default now emits the standard `no-profile` or `no-default-profile` JSON error envelope and exits
   `2` instead of printing plain text. Plain-text output, `--all`, explicit `--profile` result rows,
   and mutual-exclusion errors are unchanged.
+- **MCP `tasks/update` reports a missing Tasks capability (#1105).** Initialized clients
+  that omit the extension now receive `-32021`, as they do for `tasks/get` and `tasks/cancel`.
+  gflow does not request task input, so clients that declare Tasks still receive `-32601`.
+
+### Security
+
+- **A release is published only from a tag signed by a listed key.** The release workflow used to
+  look for the words `BEGIN SSH SIGNATURE`, which any key, or no valid signature at all, satisfied:
+  59 of the 160 existing `v*` tags, all v0.48.0 or older, do not verify. It now checks the signature
+  against `.github/allowed_signers`, read from `develop`. Published packages are unchanged.
+- **An MCP job refuses a local file that was replaced while it waited.** The file was checked when
+  the tool was called and opened later, so another program could swap it in between. The job now
+  carries the SHA-256 of each file and fails with exit 11, `charged: no`, before any browser or
+  provider call. Jobs queued by an older version still run.
+- **Logs are scrubbed of credentials as a last step, whichever part of gflow wrote them.** Until now
+  each call site had to do it. The rules also gained bare Google access and refresh tokens, Basic
+  authorization, OpenAI-style, ElevenLabs and AWS keys, JWTs, cookie-jar entries and values named
+  `token`, `api_key`, `password` or `secret`; they apply to saved error details too.
 
 ### Fixed
 
+- **`gflow serve` warns when it listens beyond this machine**, because it does not encrypt the
+  bearer token. `docs/MCP.md` explains an SSH tunnel and a TLS proxy.
+- **The MCP rate limit covers every spending tool.** `gflow_movie_run` and the `4k`/`8k` upscales
+  skipped it, although the documentation said all spending tools were limited. They now answer
+  `status: "rate_limited"` when the bucket is empty.
 - **`media trash` and `media restore` (and the MCP twins) work on uploaded images.** Flow takes an
   item id, which the catalog does not hold for an upload, so Flow refused the media id with `code=5`.
   gflow now reads the item id from the project's listing, also for an id the catalog does not know.

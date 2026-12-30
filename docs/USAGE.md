@@ -1087,16 +1087,15 @@ Options:
                             `creative-director:style=cinema`. Repeatable; applied
                             per prompt on multi-prompt/batch. See "Prompt tools".
   --ui-mode [auto|classic|agentic]
-                            Require a Flow UI arm: classic (hard aspect
-                            controls) / agentic (chat surface; forced by -i) /
-                            auto (default) — auto resolves to classic, the only
-                            arm that can satisfy an image request (#595).
-                            Aborts exit 28 if unreachable.
+                            On labs.google, auto requests classic unless -i
+                            needs agentic. An unavailable mode exits 28.
+                            Agentic rules out direct HTTP. UI recovery on
+                            flow.google.com can leave the Agent switch off.
+                            Single-prompt only. Batch uses GFLOW_CLI_UI_MODE.
   --thinking-level [low|medium|high]
                             Image thinking level in Flow's settings pane (low,
                             medium, or high; when omitted, Flow's existing
                             setting is left untouched). Single-prompt only.
-                            Single-prompt only; batch uses GFLOW_CLI_UI_MODE.
   --resolution [1k|2k]      Native image resolution in Flow's settings pane,
                             Nano Banana 3 only (--model nano3); case-
                             insensitive. When omitted, Flow's existing setting
@@ -1117,7 +1116,7 @@ Options:
 |---|---|---|
 | `nano2` (also `nano21`, `nano2.1`, `nano-2.1`) | Nano Banana 2 (`NARWHAL`) | Default. Fast, balanced quality. On `flow.google.com` Flow now offers Nano Banana 2.1 (wire `BELUGA`) in its place, and `nano2` selects it (#958). The `2.1` spellings select the same tier (#1038); a labs request for that tier carries `NARWHAL` (last seen there as Nano Banana 2). |
 | `nano2-lite` | Nano Banana 2 Lite (`HARBOR_SEAL`) | Lightweight Nano Banana 2 variant. Its i2i reference cap is a provisional 3 and its daily quota is unmeasured (#787). |
-| `nano3` (also `nano-3`) | Nano Banana 3 (`BELUGA_THINKING_MED`) | Higher-resolution Nano Banana 3 variant (`paper_volcano`, #1922). Accepts up to 14 reference images (`gflow` refuses more pre-submit; Flow's composer silently drops a 15th on `ogiZ0b`); Flow's menu exposes `1K`/`2K` and thinking levels (a direct `ogiZ0b` run sends no resolution, and its output size is not measured). |
+| `nano3` (also `nano-3`) | Nano Banana 3 (`BELUGA_THINKING_MED`) | Higher-resolution Nano Banana 3 variant (`paper_volcano`, #1922). Accepts up to 14 reference images (`gflow` refuses more pre-submit; Flow's composer silently drops a 15th on `ogiZ0b`); Flow's menu exposes `1K`/`2K` and thinking levels (a direct `ogiZ0b` run sends no resolution parameter, and explicit `--resolution` always routes to Flow's UI; measured and contributor-reported direct output sizes are listed in [DIRECT_TRANSPORT](DIRECT_TRANSPORT.md)). |
 
 **Image resolution (`--resolution 1k|2k`, #1985).** Nano Banana 3's settings pane has a `1k` / `2k`
 radio; `--resolution` (on `image t2i` and `image i2i`; MCP `resolution` on `gflow_generate_image`)
@@ -1622,11 +1621,10 @@ Options:
   --project ID          Generate in this EXISTING Flow project instead of a
                         scratch project (see "Sharing one project across calls").
   --ui-mode [auto|classic|agentic]
-                        Which Flow UI arm to require (#299). Video only has a
-                        classic driver: classic/auto verify the classic editor
-                        pre-submit and abort with exit 28 ($0 spent) if it is
-                        unreachable; agentic is rejected (exit 2) — not yet
-                        supported for video. Also on `video i2v`.
+                        Auto and classic allow direct HTTP. The labs.google
+                        UI requires the classic editor (exit 28 if unavailable).
+                        UI recovery on flow.google.com can leave Agent off.
+                        The CLI rejects agentic (exit 2). Also on video i2v.
   --browser-visibility [auto|headless|headed]
                             Browser window policy for this command; overrides
                             GFLOW_CLI_BROWSER_VISIBILITY. auto (default) runs a
@@ -1652,20 +1650,22 @@ Options:
 > account, and on images a character can be tagged with `@Name` or `--reference-entity`
 > (see [REFERENCE_STRATEGIES § flow.google.com](REFERENCE_STRATEGIES.md#on-flowgooglecom-images-and-video-r2v-723)). An image `--ref <uuid>` is referenced in place, with no upload, when the
 > local catalog records that image in the same `--project`
-> ([#995](https://github.com/ffroliva/gflow-cli/issues/995)); one with no stored caption is refused
-> on the UI path with exit 36. It can be sent over direct HTTP with the stand-in caption `image`,
-> as the only reference: with `nano2` at one of the five classic measured aspects, or with
-> `nano2-lite` or `nano3` at 9:16, count 1 and no `--resolution`
+> ([#995](https://github.com/ffroliva/gflow-cli/issues/995); with `nano3` at count 1, 1 or 2
+> distinct captioned in-project UUIDs also route over direct HTTP across the five classic measured
+> aspects); one with no stored caption is refused
+> on the UI path with exit 36. An uncaptioned in-project UUID can be sent over direct HTTP with
+> the stand-in caption `image`, as the only reference: with `nano2` at one of the five classic
+> measured aspects (count 1–4), or with `nano2-lite` or `nano3` at `9:16`, count 1
 > ([#2111](https://github.com/ffroliva/gflow-cli/issues/2111)), and only
-> when the request can go direct (no `--thinking-level`, no `--ui-mode agentic`; see
+> when the request can go direct (no `--thinking-level`, no explicit `--resolution`, no `--ui-mode agentic`; see
 > [DIRECT_TRANSPORT](DIRECT_TRANSPORT.md)). A dropdown ratio cannot go direct, so it is refused too (exit 36). Image UUIDs from another project, or ones
-> gflow never catalogued, are sent by media id over direct HTTP
-> ([#933](https://github.com/ffroliva/gflow-cli/issues/933)): one reference with the default
-> `nano2` model at one of the five classic measured aspects (`9:16`, `16:9`, `1:1`, `4:3`, `3:4`), or up
-> to 4 captioned references at `9:16` and count 1; 2 to 5 captioned references with `nano3` at `3:4`
-> and count 1; one with `nano2-lite` or `nano3`
-> only at `9:16` and count 1 ([#1906](https://github.com/ffroliva/gflow-cli/issues/1906), [#1922](https://github.com/ffroliva/gflow-cli/issues/1922)), and never with
-> `--thinking-level`, which sends the request to Flow's page, where such a reference is refused; an id Flow does not
+> gflow never catalogued, are sent by media id over direct HTTP only
+> ([#933](https://github.com/ffroliva/gflow-cli/issues/933)): with `nano2`, 1 reference at one of
+> the five classic measured aspects (`9:16`, `16:9`, `1:1`, `4:3`, `3:4`; count 1–4) or 2 to 4
+> distinct captioned references at `9:16` and count 1; with `nano3`, 1 reference at `9:16` or 2 to 5
+> distinct captioned references at `3:4` (count 1); with `nano2-lite`, 1 reference at `9:16` and
+> count 1 ([#1906](https://github.com/ffroliva/gflow-cli/issues/1906), [#1922](https://github.com/ffroliva/gflow-cli/issues/1922), [#2142](https://github.com/ffroliva/gflow-cli/pull/2142)), and never with
+> `--thinking-level` or `--resolution` (`nano3` only, [#1985](https://github.com/ffroliva/gflow-cli/issues/1985)), which send the request to Flow's page, where such a reference is refused; an id Flow does not
 > find on the account exits 32 (`next_action: fix_input`). Any other UUID request, and
 > instruction/Imagen-4 image forms, still exit 36. `flow.google.com` forces the migrated composer,
 > `labs.google` switches it off — see [CONFIGURATION § GFLOW_CLI_FLOW_HOST](CONFIGURATION.md#gflow_cli_flow_host).
@@ -3401,11 +3401,14 @@ error (exit 2).
 | Verdict | Meaning | Severity |
 |---|---|---|
 | `classic` | The classic composer, ready to drive | `pass` |
-| `direct_command` | Flow's agent-centric composer ([#2109](https://github.com/ffroliva/gflow-cli/issues/2109)): direct generation runs through its `/` command menu, and stops with exit 11 before any click unless `GFLOW_CLI_AGENT_CENTRIC_COMPOSER=1` accepts its unmeasured credit cost | `info` |
+| `direct_command` | The UI uses Flow's `/` menu ([#2109](https://github.com/ffroliva/gflow-cli/issues/2109)). Generation through this menu stops with exit 11 unless `GFLOW_CLI_AGENT_CENTRIC_COMPOSER=1` accepts its unmeasured credit cost | `info` |
 | `agent_mode` | Flow's Agent switch is on; a run that needs the classic composer switches it off first | `info` |
 | `agent_panel` | The agent panel is open; a run that needs the classic composer closes it and switches agent mode off first | `info` |
 | `agent_only` | The agent-only composer ([#799](https://github.com/ffroliva/gflow-cli/issues/799)): text-to-image and text-to-video only | `info` |
 | `unknown` | None of the above rendered (a slow load, a landing page, or changed selectors) | `warn` (exit `33`) |
+
+If a generation switches Agent off to reach the classic editor, the switch stays off.
+See [UI mode and the Agent switch](CONFIGURATION.md#gflow_cli_ui_mode).
 
 The MCP twin is the read-only tool `gflow_doctor_composer(project, profile)`
 ([MCP](MCP.md)), which returns the same verdict.
@@ -4068,11 +4071,12 @@ that row's position in `prompts` (0-based).
 - **A parent Flow returned without a caption** cannot be found in the composer's `@`
   picker. Its child references it over direct HTTP with the stand-in caption
   `image` ([#1906](https://github.com/ffroliva/gflow-cli/issues/1906)): with `nano2` at one of the
-  five measured aspects (`9:16`, `16:9`, `1:1`, `4:3`, `3:4`), and with `nano2-lite`
-  or `nano3` at `9:16`, count 1 ([#2111](https://github.com/ffroliva/gflow-cli/issues/2111)).
-  Any other shape, including a dropdown ratio such as `4:5`, is refused (exit 36). Direct is its only route, so when direct
-  HTTP cannot start (for example a configured proxy) the row stops with
-  exit 11 naming the cause.
+  five classic measured aspects (`9:16`, `16:9`, `1:1`, `4:3`, `3:4`; count 1–4), or with
+  `nano2-lite` or `nano3` at `9:16`, count 1 ([#2111](https://github.com/ffroliva/gflow-cli/issues/2111)).
+  With an uncaptioned parent, a `nano3` child at another aspect or a request for a
+  dropdown ratio such as `4:5` fails before submission (exit 36). An uncaptioned
+  reference needs direct HTTP. If that route cannot start, for example because
+  of a proxy, the row stops with exit 11 and names the cause.
 - **Measured on flow.google.com** (2026-10-01). An account served labs takes a different
   driver, which references the image by its media id; that arm has not been observed.
 
@@ -4281,7 +4285,7 @@ The table below is the default (legacy) set. `GFLOW_CLI_EXIT_CODES=2` opts in to
 | `27` | `MediaUploadRejectedError` | An upload of a local file failed: Flow refused the file (`uploadImage` 4xx, issue #287), or on flow.google.com the reply was lost, carried no id gflow can bind, or nothing left the page (#1914) | Follow `next_action`: `fix_input` — re-encode the image (`ffmpeg -q:v 2 -map_metadata -1`) or reference the asset by its media UUID; `reconcile` — look in the project for the `upload="<name>"` the message gives (a copy there is not in the local catalog, so re-running is the simple path); `fix_input` with a dialog named as already open — close it by hand; `retry` — re-run; `retry_after` — wait out Flow's upload quota or rate limit; `none` — a dialog other than Flow's consent element held the upload: read it in Flow and act on it |
 | `46` | `UploadConsentRequiredError` | The upload met Flow's one-time upload-rights confirmation (#1496) | Ask the account owner: for video, `gflow auth accept-upload-terms --profile NAME` in a terminal; for an image, accept it once in Flow |
 | `47` | `ModelQuotaReachedError` | Flow refused a generation because its model quota pool is used up (#1999) | Follow the error's `charged` and `next_action`: after a later chain link or an accepted submit, check the completed work first. Otherwise wait for the relevant reset. Nano Banana 2.1 and 2 Lite share one pool; Nano Banana 3 has separate 1K and 2K pools. This can also affect video submits, `image layers`, `image svg`, and character creation |
-| `28` | `UiModeUnavailableError` | The Flow UI arm this command required (`--ui-mode`/`GFLOW_CLI_UI_MODE`; `-i` forces agentic for images; **labs video always requires classic** — no agentic labs video driver exists; an agent-only `flow.google.com` composer ([#799](https://github.com/ffroliva/gflow-cli/issues/799)) is routed before this policy and never exits 28) couldn't be reached after a switch attempt; aborted before submitting — no credits spent (issue #299) | Retry (the cohort flaps per load); try another `--profile`; for images you can also relax `GFLOW_CLI_UI_MODE` — for video there is nothing to relax |
+| `28` | `UiModeUnavailableError` | The required UI was unavailable before submission. The labs video UI needs the classic editor. Image instructions need the agentic editor on labs.google. | Check the [mode setting](CONFIGURATION.md#gflow_cli_ui_mode) and the reported reason before retrying. |
 | `29` | `MentionIndexUnavailableError` | An `@mention` was present but the catalog source needed to resolve it (character entities or media assets) failed to load — distinct from an empty index, which is not an error. Also raised on a page served labs for an image character known only by name (#723), since that picker attaches by entity id | Check network connectivity (character source) or `GFLOW_CLI_DB_PATH` / filesystem permissions (media source), then retry. For the by-name character on labs, pass `--reference-entity <id>` |
 | `30` | `QueueSchemaError`    | A `gflow serve`/MCP worker-queue task payload has an unrecognized `schema_version` or fails validation against the typed request DTOs | Usually means gflow-cli was downgraded after a newer version enqueued the task, or the payload was hand-edited; re-enqueue with a compatible version |
 | `31` | `FlowAppError`        | Flow did not serve the page gflow asked for. Two shapes: its error-boundary page rendered instead of the editor (a transient client-side crash), or it redirected to `flow.google.com/about` instead of the project ([#756](https://github.com/ffroliva/gflow-cli/issues/756)) | Crash: retry shortly; if it persists, Flow itself is degraded. `/about`: run `gflow auth login --profile <name>` and finish Google's "Confirm it's you" if it asks; then open the project in a browser on that host and confirm this account can reach it. A retry is **measured** not to help — 5/5 consecutive attempts during a live occurrence landed on `/about` again ([2026-09-11](superpowers/spikes/2026-09-11-about-redirect-is-stable-for-an-account.md); the [2026-09-10 run](superpowers/spikes/2026-09-10-about-redirect-stability.md) got 0/5 only because the redirect had stopped reproducing) — so gflow does not flag it retryable. One cause is measured since: Google wanted the account to "Confirm it's you" while its cookies were healthy ([2026-09-23](https://github.com/ffroliva/gflow-cli/blob/develop/docs/superpowers/spikes/2026-09-23-about-cta-leads-to-google-reauth.md)); `gflow auth login` waits on that check ([#902](https://github.com/ffroliva/gflow-cli/issues/902)) |
@@ -4490,9 +4494,10 @@ gflow request-key -o id -- video generate --initial-frame a.png --end-frame b.pn
   - the project's enabled instruction cards, for agentic image generation;
   - a clip that was changed in place under the same media id, and the last clip of the scene for
     `video extend`.
-- **`--ui-mode` counts only for images, and only when it is `agentic`:** that UI can send Flow a
-  reworded prompt that names no model. `-i` and `GFLOW_CLI_UI_MODE=agentic` select the same UI
-  (the text given to `-i` counts too), so compute the key with the settings the generation runs with.
+- **Image request keys** distinguish requests for the agentic UI because that driver can
+  reword a prompt and omit the model. For Flow images, `-i` and `GFLOW_CLI_UI_MODE=agentic`
+  both set the key's agentic flag. The instruction text also counts. Compute the key with
+  the same settings you use for generation.
 - **Files count by content**, so a renamed copy keeps the key and a retouched file changes it. A
   prompt always counts as text; one that is only the name of an existing image is refused, as the
   generation command refuses it.
@@ -4500,7 +4505,7 @@ gflow request-key -o id -- video generate --initial-frame a.png --end-frame b.pn
   differ, and so do a bare `video t2v`, where Flow picks the model, and one that names that model.
 - **A key may change between gflow versions.** Compare keys made by the same version.
 - **It is not an idempotency token.** Flow never sees the key, and submitting twice generates
-  and charges twice, every segment of a `video extend` included ([`idempotent_submit` is `no`](CAPABILITIES.md)). After an unclear outcome
+  and charges twice, every segment of a `video extend` included ([the CLI has no idempotent submit](CAPABILITIES.md)). After an unclear outcome
   (`charged: maybe`, `next_action: reconcile`), check Flow before you retry.
 
 From Python: `gflow_cli.canonical.canonicalize_argv(argv)` returns the same `path`, `params` and
